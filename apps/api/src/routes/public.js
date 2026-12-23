@@ -36,6 +36,11 @@ function validateEstimate(body) {
   if (!validDate(text(body?.serviceDate))) errors.push('A valid expected service date is required.');
   if (!Array.isArray(body?.serviceIds) || body.serviceIds.length === 0) errors.push('Add at least one CPT service.');
   if (body?.serviceIds?.length > 100) errors.push('An estimate cannot contain more than 100 services.');
+  for (const field of ['separateServices', 'separateServicesInstructions']) {
+    if (body?.[field] != null && (typeof body[field] !== 'string' || body[field].length > 2000)) {
+      errors.push(`${field} must be text of at most 2000 characters.`);
+    }
+  }
   return errors;
 }
 
@@ -190,6 +195,7 @@ export async function registerPublicRoutes(app, database) {
       })).filter((item) => item.code) : [],
       services: services.map((service) => ({ ...service, grossCharge: Number(service.grossCharge) })),
       separateServices: text(body.separateServices, 2000),
+      separateServicesInstructions: text(body.separateServicesInstructions, 2000),
       notes: text(body.notes, 2000),
       total,
     };

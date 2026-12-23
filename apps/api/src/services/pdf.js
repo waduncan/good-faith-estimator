@@ -9,7 +9,8 @@ function escapePdf(value) {
 }
 
 function wrap(value, max = 88) {
-  const words = printable(value).split(/\s+/).filter(Boolean);
+  const words = printable(value).split(/\s+/).filter(Boolean)
+    .flatMap((word) => word.match(new RegExp(`.{1,${max}}`, 'g')));
   const lines = [];
   let line = '';
   for (const word of words) {
@@ -27,8 +28,8 @@ function fullAddress(entity) {
 
 function estimateLines(estimate) {
   const lines = [];
-  const add = (text, style = 'normal', gap = 0) => lines.push({ text, style, gap });
-  const paragraph = (text) => wrap(text, 92).forEach((line, index) => add(line, 'normal', index === 0 ? 2 : 0));
+  const add = (text, style = 'normal', gap = 0, keepWithNext = false) => lines.push({ text, style, gap, keepWithNext });
+  const paragraph = (text, keepWithNext = false) => wrap(text, 92).forEach((line, index) => add(line, 'normal', index === 0 ? 2 : 0, keepWithNext));
   const section = (title) => { add('', 'normal', 5); add(title, 'heading', 2); };
   const field = (label, value) => wrap(`${label}: ${String(value ?? '').trim() || 'Not provided'}`, 92).forEach((line) => add(line));
 
@@ -52,8 +53,20 @@ function estimateLines(estimate) {
     for (const continuation of description.slice(1)) add(`${''.padEnd(8)}${continuation}`, 'table');
   }
   add(`TOTAL EXPECTED CHARGES: ${dollars.format(estimate.total)}`, 'total', 5);
-  section('ITEMS OR SERVICES REQUIRING SEPARATE SCHEDULING');
-  paragraph(estimate.separateServices || 'None identified based on the information known when this estimate was prepared.');
+  add('', 'normal', 5, true);
+  add('ITEMS OR SERVICES REQUIRING SEPARATE SCHEDULING', 'heading', 2, true);
+  paragraph('The items or services listed below are expected before or after the period of care for the primary item or service and require separate scheduling.', true);
+  paragraph('Separate good faith estimates will be issued to uninsured or self-pay individuals when the listed items or services are scheduled or upon request. Diagnosis codes, service codes, expected charges, and provider or facility identifiers do not need to appear in this list. That information will be provided in the separate good faith estimates when those items or services are scheduled or upon request.', true);
+  const contact = [estimate.location.phone || estimate.organization.phone, estimate.organization.email].filter(Boolean).join(' or ');
+  const instructions = estimate.separateServicesInstructions?.trim()
+    || `Contact the scheduling or billing office for ${estimate.organization.name}${contact ? ` at ${contact}` : ''} to request a separate good faith estimate for each listed item or service or ask for one when scheduling. The office can help you reach the provider or facility furnishing that care.`;
+  paragraph(`How to obtain separate good faith estimates: ${instructions}`, true);
+  const separateServices = String(estimate.separateServices || '').split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+  if (separateServices.length) {
+    separateServices.forEach((item) => paragraph(`- ${item}`));
+  } else {
+    paragraph('None identified based on the information known when this estimate was prepared.');
+  }
   section('IMPORTANT INFORMATION');
   [
     'This Good Faith Estimate shows the costs of items and services that are reasonably expected for your health care needs for the item or service listed. The estimate is based on information known when it was created.',
@@ -70,7 +83,19 @@ function paginate(lines) {
   const pages = [[]];
   let y = 742;
   const metrics = { title: [19, 25], subtitle: [10, 15], heading: [12, 18], tableHeader: [8, 13], table: [8, 11], total: [11, 17], normal: [9, 13] };
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
+    // Keep the disclaimer and instructions with the start of the list.
+    if (line.keepWithNext && !lines[index - 1]?.keepWithNext) {
+      let groupHeight = 0;
+      for (let next = index; next < lines.length; next += 1) {
+        groupHeight += lines[next].gap + (metrics[lines[next].style] ?? metrics.normal)[1];
+        if (!lines[next].keepWithNext) break;
+      }
+      if (groupHeight <= 692 && y - groupHeight < 50) {
+        pages.push([]);
+        y = 742;
+      }
+    }
     const [size, height] = metrics[line.style] ?? metrics.normal;
     y -= line.gap;
     if (y - height < 50) { pages.push([]); y = 742; }

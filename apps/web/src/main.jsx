@@ -57,7 +57,7 @@ function Estimator() {
   const [results, setResults] = useState([]);
   const [message, setMessage] = useState(null);
   const [generating, setGenerating] = useState(false);
-  const [form, setForm] = useState({ selfPayConfirmed: false, serviceDate: '', patientName: '', dateOfBirth: '', address: '', phone: '', email: '', representativeName: '', representativeContact: '', primaryService: '', diagnosisCode: '', diagnosisDescription: '', separateServices: '', notes: '' });
+  const [form, setForm] = useState({ selfPayConfirmed: false, serviceDate: '', patientName: '', dateOfBirth: '', address: '', phone: '', email: '', representativeName: '', representativeContact: '', primaryService: '', diagnosisCode: '', diagnosisDescription: '', separateServices: '', separateServicesInstructions: '', notes: '' });
 
   useEffect(() => { api('/api/locations').then(setLocations).catch((error) => setMessage({ tone: 'error', text: error.message })); }, []);
   useEffect(() => {
@@ -94,7 +94,7 @@ function Estimator() {
         selfPayConfirmed: form.selfPayConfirmed, locationId, appointmentTypeId, serviceIds: services.map((item) => item.id), serviceDate: form.serviceDate,
         patient: { name: form.patientName, dateOfBirth: form.dateOfBirth, address: form.address, phone: form.phone, email: form.email },
         representative: { name: form.representativeName, contact: form.representativeContact }, primaryService: form.primaryService || selectedAppointment?.name,
-        diagnoses: form.diagnosisCode ? [{ code: form.diagnosisCode, description: form.diagnosisDescription }] : [], separateServices: form.separateServices, notes: form.notes,
+        diagnoses: form.diagnosisCode ? [{ code: form.diagnosisCode, description: form.diagnosisDescription }] : [], separateServices: form.separateServices, separateServicesInstructions: form.separateServicesInstructions, notes: form.notes,
       }) });
       if (!response.ok) { const data = await response.json(); throw new Error(data.error); }
       const blob = await response.blob(); const url = URL.createObjectURL(blob); const link = document.createElement('a');
@@ -115,7 +115,22 @@ function Estimator() {
     <section className="card"><div className="section-title"><span>3</span><div><h2>Patient and appointment details</h2><p>Required to prepare the written estimate. This information is not retained by the application.</p></div></div><div className="grid-2">
       <Field label="Patient full name"><input value={form.patientName} onChange={set('patientName')} required /></Field><Field label="Date of birth"><input type="date" value={form.dateOfBirth} onChange={set('dateOfBirth')} required /></Field><Field label="Address"><input value={form.address} onChange={set('address')} /></Field><Field label="Phone"><input type="tel" value={form.phone} onChange={set('phone')} /></Field><Field label="Email"><input type="email" value={form.email} onChange={set('email')} /></Field><Field label="Expected service date"><input type="date" value={form.serviceDate} onChange={set('serviceDate')} required /></Field>
     </div><TimingNotice serviceDate={form.serviceDate} /><details><summary>Authorized representative (optional)</summary><div className="grid-2 details-grid"><Field label="Representative name"><input value={form.representativeName} onChange={set('representativeName')} /></Field><Field label="Representative contact"><input value={form.representativeContact} onChange={set('representativeContact')} /></Field></div></details></section>
-    <section className="card"><div className="section-title"><span>4</span><div><h2>Clinical context</h2><p>Add information known at the time of scheduling.</p></div></div><Field label="Primary service"><input value={form.primaryService} onChange={set('primaryService')} placeholder={selectedAppointment?.name || ''} /></Field><div className="grid-2"><Field label="Diagnosis code (optional)"><input value={form.diagnosisCode} onChange={set('diagnosisCode')} placeholder="Example: Z12.31" /></Field><Field label="Diagnosis description"><input value={form.diagnosisDescription} onChange={set('diagnosisDescription')} /></Field></div><Field label="Items or services requiring separate scheduling"><textarea value={form.separateServices} onChange={set('separateServices')} rows="3" /></Field><Field label="Additional notes"><textarea value={form.notes} onChange={set('notes')} rows="3" /></Field></section>
+    <section className="card">
+      <div className="section-title"><span>4</span><div><h2>Clinical context</h2><p>Add information known at the time of scheduling.</p></div></div>
+      <Field label="Primary service"><input value={form.primaryService} onChange={set('primaryService')} placeholder={selectedAppointment?.name || ''} /></Field>
+      <div className="grid-2">
+        <Field label="Diagnosis code (optional)"><input value={form.diagnosisCode} onChange={set('diagnosisCode')} placeholder="Example: Z12.31" /></Field>
+        <Field label="Diagnosis description"><input value={form.diagnosisDescription} onChange={set('diagnosisDescription')} /></Field>
+      </div>
+      <p>Separate good faith estimates will be issued when the listed items or services are scheduled or upon request. Diagnosis codes, service codes, expected charges, and provider or facility identifiers for these items will be provided in those separate estimates.</p>
+      <Field label="Items or services requiring separate scheduling" hint="List one anticipated item or service per line, expected before or after the period of care for the primary service. Leave blank if none are identified.">
+        <textarea value={form.separateServices} onChange={set('separateServices')} rows="3" maxLength={2000} />
+      </Field>
+      <Field label="How the patient can obtain separate good faith estimates" hint="Give instructions for the listed services, including who to contact and how. If blank, the PDF uses the selected location or organization's contact information.">
+        <textarea value={form.separateServicesInstructions} onChange={set('separateServicesInstructions')} rows="3" maxLength={2000} placeholder="For each listed service, contact the provider or facility to request a good faith estimate or ask for one when scheduling." />
+      </Field>
+      <Field label="Additional notes"><textarea value={form.notes} onChange={set('notes')} rows="3" /></Field>
+    </section>
     <section className="card review"><div><h2>Generate estimate</h2><p>The PDF is generated for download and is not saved by this application.</p></div><button className="primary" disabled={!canGenerate || generating}>{generating ? 'Generating…' : 'Download PDF estimate'}</button></section>
   </form>;
 }
